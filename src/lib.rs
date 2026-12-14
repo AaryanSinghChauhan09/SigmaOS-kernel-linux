@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::all)]
 
-//! Linux kernel ABI / syscall emulation layer for SigmaOS.
+//! x86-64 syscall ABI metadata and errno mapping for SigmaOS.
 
 use std::fmt;
 
@@ -9,7 +9,7 @@ use std::fmt;
 // Syscall enum
 // ---------------------------------------------------------------------------
 
-/// Linux syscall numbers (x86-64 ABI).
+/// x86-64 system-call numbers exposed by the SigmaOS compatibility ABI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u64)]
 pub enum Syscall {
@@ -36,11 +36,83 @@ pub enum Syscall {
     Getuid = 102,
 }
 
+impl Syscall {
+    /// Resolve a syscall number. Unknown numbers remain distinct from
+    /// recognized operations that SigmaOS has not implemented yet.
+    pub const fn from_number(number: u64) -> Option<Self> {
+        Some(match number {
+            0 => Self::Read,
+            1 => Self::Write,
+            2 => Self::Open,
+            3 => Self::Close,
+            4 => Self::Stat,
+            5 => Self::Fstat,
+            9 => Self::Mmap,
+            11 => Self::Munmap,
+            12 => Self::Brk,
+            39 => Self::Getpid,
+            41 => Self::Socket,
+            42 => Self::Connect,
+            43 => Self::Accept,
+            44 => Self::Sendto,
+            45 => Self::Recvfrom,
+            57 => Self::Fork,
+            59 => Self::Execve,
+            60 => Self::Exit,
+            61 => Self::Wait4,
+            62 => Self::Kill,
+            102 => Self::Getuid,
+            _ => return None,
+        })
+    }
+
+    /// Return the stable ABI name used in diagnostics and metadata output.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Write => "write",
+            Self::Open => "open",
+            Self::Close => "close",
+            Self::Stat => "stat",
+            Self::Fstat => "fstat",
+            Self::Mmap => "mmap",
+            Self::Munmap => "munmap",
+            Self::Brk => "brk",
+            Self::Getpid => "getpid",
+            Self::Socket => "socket",
+            Self::Connect => "connect",
+            Self::Accept => "accept",
+            Self::Sendto => "sendto",
+            Self::Recvfrom => "recvfrom",
+            Self::Fork => "fork",
+            Self::Execve => "execve",
+            Self::Exit => "exit",
+            Self::Wait4 => "wait4",
+            Self::Kill => "kill",
+            Self::Getuid => "getuid",
+        }
+    }
+
+    /// Number of arguments in the x86-64 syscall ABI signature.
+    pub const fn argument_count(self) -> usize {
+        match self {
+            Self::Read | Self::Write => 3,
+            Self::Open | Self::Socket | Self::Connect | Self::Accept => 3,
+            Self::Close | Self::Brk | Self::Exit => 1,
+            Self::Stat | Self::Fstat | Self::Munmap | Self::Kill => 2,
+            Self::Mmap | Self::Sendto | Self::Recvfrom => 6,
+            Self::Execve => 3,
+            Self::Wait4 => 4,
+            Self::Getpid | Self::Fork | Self::Getuid => 0,
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // SyscallError
 // ---------------------------------------------------------------------------
 
-/// Errors that a syscall dispatch can return, mapping to standard errno values.
+/// Typed syscall errors and their corresponding standard errno values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyscallError {
     PermissionDenied,
@@ -74,17 +146,12 @@ impl fmt::Display for SyscallError {
 }
 
 // ---------------------------------------------------------------------------
-// SyscallResult
-// ---------------------------------------------------------------------------
-
-/// Return type for every dispatched syscall.
-pub type SyscallResult = Result<i64, SyscallError>;
-
-// ---------------------------------------------------------------------------
 // KernelAbi
 // ---------------------------------------------------------------------------
 
-/// Represents the kernel ABI contract exposed to user-space.
+/// Describes the ABI version and architecture contract.
+///
+/// This metadata type does not execute syscalls or access process memory.
 #[derive(Debug)]
 pub struct KernelAbi {
     /// Target architecture string.
@@ -109,75 +176,6 @@ impl KernelAbi {
     /// Create a new `KernelAbi` with default x86-64 constants.
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Dispatch a syscall with the given arguments.
-    ///
-    /// Returns a stub result for every recognised syscall; returns
-    /// `Err(SyscallError::NotSupported)` for any unimplemented path that
-    /// would require real kernel interaction.
-    pub fn dispatch(&self, syscall: Syscall, args: &[u64]) -> SyscallResult {
-        match syscall {
-            // --- I/O ---
-            Syscall::Read => {
-                // args: fd, buf_ptr, count
-                let count = args.get(2).copied().unwrap_or(0);
-                if count == 0 {
-                    Ok(0)
-                } else {
-                    // Emulated: no real fd table yet
-                    Err(SyscallError::NotSupported)
-                }
-            }
-            Syscall::Write => {
-                // args: fd, buf_ptr, count
-                let count = args.get(2).copied().unwrap_or(0) as i64;
-                if count < 0 {
-                    Err(SyscallError::InvalidArgument)
-                } else {
-                    Ok(count) // report all bytes "written"
-                }
-            }
-            Syscall::Open => Err(SyscallError::NotSupported),
-            Syscall::Close => Ok(0),
-
-            // --- File metadata ---
-            Syscall::Stat | Syscall::Fstat => Err(SyscallError::NotSupported),
-
-            // --- Memory management ---
-            Syscall::Mmap => {
-                // Stub: cannot allocate real pages without unsafe
-                Err(SyscallError::NotSupported)
-            }
-            Syscall::Munmap => Ok(0),
-            Syscall::Brk => {
-                // Return the requested address as the new break
-                Ok(args.first().copied().unwrap_or(0) as i64)
-            }
-
-            // --- Process ---
-            Syscall::Getpid => Ok(1), // PID 1 in emulation
-            Syscall::Getuid => Ok(0), // root uid in emulation
-            Syscall::Fork => Err(SyscallError::NotSupported),
-            Syscall::Execve => Err(SyscallError::NotSupported),
-            Syscall::Exit => Ok(args.first().copied().unwrap_or(0) as i64),
-            Syscall::Wait4 => Err(SyscallError::NotSupported),
-            Syscall::Kill => {
-                let sig = args.get(1).copied().unwrap_or(0);
-                if sig == 0 {
-                    Ok(0)
-                } else {
-                    Err(SyscallError::PermissionDenied)
-                }
-            }
-
-            // --- Networking ---
-            Syscall::Socket => Err(SyscallError::NotSupported),
-            Syscall::Connect => Err(SyscallError::NotSupported),
-            Syscall::Accept => Err(SyscallError::NotSupported),
-            Syscall::Sendto => Err(SyscallError::NotSupported),
-            Syscall::Recvfrom => Err(SyscallError::NotSupported),
-        }
     }
 }
 
@@ -218,35 +216,7 @@ mod tests {
         KernelAbi::new()
     }
 
-    // --- AAA Test 1: dispatch read with count=0 returns Ok(0) ---
-    #[test]
-    fn test_dispatch_read_zero_count() {
-        // Arrange
-        let kernel = abi();
-        let args = [3u64, 0xDEAD_BEEF, 0]; // fd=3, buf=..., count=0
-
-        // Act
-        let result = kernel.dispatch(Syscall::Read, &args);
-
-        // Assert
-        assert_eq!(result, Ok(0));
-    }
-
-    // --- AAA Test 2: dispatch write returns byte count ---
-    #[test]
-    fn test_dispatch_write_returns_count() {
-        // Arrange
-        let kernel = abi();
-        let args = [1u64, 0xDEAD_BEEF, 42]; // fd=1 (stdout), buf=..., count=42
-
-        // Act
-        let result = kernel.dispatch(Syscall::Write, &args);
-
-        // Assert
-        assert_eq!(result, Ok(42));
-    }
-
-    // --- AAA Test 3: SyscallError converts to correct errno values ---
+    // --- AAA Test 1: SyscallError converts to correct errno values ---
     #[test]
     fn test_error_to_errno_values() {
         // Arrange / Act / Assert (table-driven)
@@ -259,7 +229,7 @@ mod tests {
         assert_eq!(SyscallError::NotSupported.to_errno(), 38);
     }
 
-    // --- AAA Test 4: KernelAbi constants are correct ---
+    // --- AAA Test 2: KernelAbi constants are correct ---
     #[test]
     fn test_kernel_abi_constants() {
         // Arrange
@@ -271,7 +241,7 @@ mod tests {
         assert_eq!(kernel.page_size, 4096);
     }
 
-    // --- AAA Test 5: errno_to_str maps known values ---
+    // --- AAA Test 3: errno_to_str maps known values ---
     #[test]
     fn test_errno_to_str_known() {
         // Arrange / Act / Assert
@@ -281,7 +251,7 @@ mod tests {
         assert!(errno_to_str(13).contains("EACCES"));
     }
 
-    // --- AAA Test 6: errno_to_str returns fallback for unknown ---
+    // --- AAA Test 4: errno_to_str returns fallback for unknown ---
     #[test]
     fn test_errno_to_str_unknown() {
         // Arrange
@@ -294,7 +264,7 @@ mod tests {
         assert_eq!(description, "Unknown errno");
     }
 
-    // --- AAA Test 7: Syscall enum numeric values are correct ---
+    // --- AAA Test 5: Syscall enum numeric values are correct ---
     #[test]
     fn test_syscall_numbers() {
         // Arrange / Act / Assert

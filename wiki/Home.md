@@ -1,47 +1,26 @@
-# SigmaOS-$comp Component Wiki
+# SigmaOS x86-64 syscall ABI metadata
 
-## Overview
-SigmaOS-$comp provides component for the SigmaOS operating system. It demonstrates the subsystem and integration within the SigmaOS ecosystem, following the principles of clear abstraction and deterministic initialization.
+## Role
 
-## Principles
-- **Single Responsibility**: Each component has a single well-defined purpose
-- **SigmaOS-$comp Abstraction**: Clear abstraction over the component's APIs and functionality
-- **Fail-Fast on SigmaOS-$comp Initialization Errors**: Fail-fast principle for initialization errors
-- **Deterministic SigmaOS-$comp Setup**: Deterministic initialization and configuration
-- **Clear Abstraction Over SigmaOS-$comp APIs**: Well-defined, clear APIs
-- **Composition over Inheritance for SigmaOS-$comp extensions**: Use composition patterns for extensions
-
-## Architecture
-SigmaOS-$comp follows a SigmaOS-$comp pattern:
-- **SigmaOS-$comp Core**: Provides SigmaOS-$comp support, SigmaOS-$comp management, and SigmaOS-$comp tracking
-- **Management**: Supports SigmaOS-$comp management, SigmaOS-$comp configuration, and SigmaOS-$comp lifecycle
-- **Tracking**: Supports SigmaOS-$comp status, SigmaOS-$comp tracking, and SigmaOS-$comp lifecycle
-- **Error Handling**: Fail-fast on invalid SigmaOS-$comp configurations or unsupported SigmaOS-$comp types
+This crate contains the syscall number table and errno mappings used by
+SigmaOS's x86-64 compatibility contract. It does not execute system calls or
+access process memory. It is not a bootable kernel and is not wired into the
+installed system's boot or runtime path.
 
 ## API
-The component provides the following public APIs:
-- Manage a SigmaOS-$comp by given configuration
-- Register a SigmaOS-$comp by given name
-- Get SigmaOS-$comp status and SigmaOS-$comp availability
-- Track SigmaOS-$comp management and SigmaOS-$comp tracking
-- Error types for SigmaOS-$comp failure scenarios or unsupported SigmaOS-$comp types
 
-## Test Structure (Arrange-Act-ASSERT)
-All tests follow the AAA pattern:
-1. **Arrange**: Set up test environment with specific SigmaOS-$comp configuration
-2. **Act**: Execute the code under test (SigmaOS-$comp init, SigmaOS-$comp management)
-3. **Assert**: Verify the expected SigmaOS-$comp results
+- `Syscall::from_number(number)` returns a known syscall or `None` for an
+  unknown number.
+- `Syscall::name()` returns the stable lowercase name for diagnostics.
+- `Syscall::argument_count()` reports the ABI argument count.
+- `KernelAbi` describes architecture, ABI revision, and page size.
+- `SyscallError::to_errno()` and `errno_to_str()` translate error values.
 
-## Development
-- Follows best practices with clear abstraction boundaries
-- SigmaOS-$comp initialization is best-effort; gracefully degrades on unsupported configurations
-- Comprehensive error types for all SigmaOS-$comp failure scenarios
-- Unit tests provided for SigmaOS-$comp management and configuration
-- Integration tests for full SigmaOS-$comp system with actual SigmaOS-$comp integration
+## Implementation boundary
 
-## TODO
-- Add support for additional SigmaOS-$comp types
-- Expand SigmaOS-$comp capabilities (SigmaOS-$comp features, SigmaOS-$comp configurations, SigmaOS-$comp tracking)
-- Add lifecycle features (SigmaOS-$comp tracking, SigmaOS-$comp lifecycle, SigmaOS-$comp propagation)
-- Create integration tests with actual SigmaOS-$comp systems and SigmaOS-$comp integration
-- Implement SigmaOS-$comp persistence and SigmaOS-$comp state management
+No dispatcher is exposed. A real dispatcher needs validated user-memory
+access, file descriptor ownership, process state, and concrete filesystem,
+memory, and network services. Until those exist, returning success from a
+syscall would falsely report that the requested operation completed.
+
+The crate uses safe Rust only and is licensed under GPL-3.0-or-later.

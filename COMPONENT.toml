@@ -1,6 +1,6 @@
 [component]
 name = "SigmaOS-kernel-linux"
-description = "SigmaOS Kernel component - Rust implementation"
+description = "x86-64 syscall ABI metadata and errno mapping"
 version = "0.1.0"
 tier = 1
 
