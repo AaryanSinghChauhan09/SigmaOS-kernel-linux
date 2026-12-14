@@ -7,11 +7,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-kernel-linux
-- **Description:** SigmaOS Kernel component - Rust implementation
-- **Implementation:** Rust crate — 1 source file(s), ~309 LOC
+- **Description:** x86-64 syscall ABI metadata and errno mapping
+- **Implementation:** Rust crate — 2 source file(s), ~302 LOC
 - **Language:** rust · **Maturity:** unknown
 - **Tests:** no `tests/` dir · **CI workflows:** 1
-- **Last commit:** docs: add STATUS.md with status, connections, AI rules, and roadmap (2026-12-08)
+- **Last commit:** fix(kernel-linux): scope crate to syscall ABI metadata (2026-12-14)
 - **Working tree:** clean
 
 ## Connection status
