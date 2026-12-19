@@ -1,6 +1,6 @@
 ---
 name: sigmaos-kernel-linux-maintenance
-description: Maintain SigmaOS-kernel-linux (system): x86-64 syscall ABI metadata and errno mapping
+description: "Maintain SigmaOS-kernel-linux (system): x86-64 syscall ABI metadata and errno mapping"
 ---
 
 # SigmaOS-kernel-linux Maintenance & Parity Skill
