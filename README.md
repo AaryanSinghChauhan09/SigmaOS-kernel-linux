@@ -1,26 +1,35 @@
 # SigmaOS-kernel-linux
 
-This crate provides x86-64 syscall-number metadata and standard errno
-descriptions for SigmaOS. It is not a syscall dispatcher and does not perform
-file, memory, process, or network operations. It is not a bootable kernel and
-is not connected to the installed system's boot or runtime path.
+**Scaffold component** — a placeholder kernel-variant slot for
+Linux-compatible systems. The binary exposes a trivial `State`
+machine (`start`/`stop`, `running` flag) plus a version print; it
+does **not** build or boot a kernel.
 
-## API
+The real kernel work lives in
+[SigmaOS-kernel](https://github.com/AaryanSinghChauhan09/SigmaOS-kernel)
+(build) and
+[SigmaOS-kernel-image](https://github.com/AaryanSinghChauhan09/SigmaOS-kernel-image)
+(image assembly). This repo exists so distro-compat profiles can hang
+off a named variant without touching the core kernel repos.
 
-- `Syscall::from_number` decodes a known syscall number.
-- `Syscall::name` returns its stable diagnostic name.
-- `Syscall::argument_count` reports the syscall ABI argument count.
-- `KernelAbi` describes the target architecture, ABI revision, and page size.
-- `SyscallError::to_errno` and `errno_to_str` map known errors.
+## Library
 
-An unknown syscall number returns `None`. This crate deliberately has no
-dispatch API: returning success without validated user memory, process state,
-or service implementations would misrepresent an operation as completed.
+- `State { running }` — `new()`, `start()`, `stop()` (errors on
+  double-start / stop-when-stopped)
 
-## Build
+## Build & Test
 
 ```sh
-cargo check
+cargo build
+cargo test
+cargo clippy -- -D warnings
+cargo fmt --check
 ```
 
-The crate forbids unsafe code and is licensed under GPL-3.0-or-later.
+Part of the SigmaOS multi-repository component ecosystem.
+
+## See Also
+
+- [SigmaOS-kernel](https://github.com/AaryanSinghChauhan09/SigmaOS-kernel) — kernel build
+- [SigmaOS-system-profile](https://github.com/AaryanSinghChauhan09/SigmaOS-system-profile) — system profiles
+- [SigmaOS-ISO](https://github.com/AaryanSinghChauhan09/SigmaOS-ISO) — bootable images + installers
