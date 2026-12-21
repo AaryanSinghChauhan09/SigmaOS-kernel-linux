@@ -11,7 +11,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Implementation:** Rust crate — 2 source file(s), ~335 LOC
 - **Language:** rust · **Maturity:** unknown
 - **Tests:** no `tests/` dir · **CI workflows:** 1
-- **Last commit:** docs: fix AGENTS.md title component name (2026-12-20)
+- **Last commit:** docs(readme): mark as scaffold variant honestly (2026-12-21)
 - **Working tree:** clean
 
 ## Connection status
