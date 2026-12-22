@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS Kernel component - Rust implementation
+- **Description:** x86-64 syscall ABI metadata and errno mapping
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-kernel-linux` · Version `0.1.0` · Kind `component` · Category `Components`
 - **Declared Maturity:** `Unspecified` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
